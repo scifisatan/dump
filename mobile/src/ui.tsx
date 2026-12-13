@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import type { SyncState } from '../../src/core/client';
 import { Menu, type MenuItem } from './menu';
-import { useColors, type Colors } from './theme';
+import { radius, useColors, type Colors } from './theme';
 
 // One icon for both platforms: an SF Symbol on iOS, a Material Symbol on Android.
 export type IconName = { ios: SFSymbol; android: AndroidSymbol };
@@ -43,6 +43,7 @@ export const icons = {
   close: { ios: 'xmark', android: 'close' },
   calendar: { ios: 'calendar', android: 'calendar_today' },
   sun: { ios: 'sun.max', android: 'light_mode' },
+  asterisk: { ios: 'asterisk', android: 'emergency' },
 } satisfies Record<string, IconName>;
 
 export function Icon({
@@ -75,14 +76,14 @@ export function ListDot({ color, size = 8 }: { color?: string; size?: number }) 
         height: size,
         borderRadius: size / 2,
         backgroundColor: color ?? 'transparent',
-        borderWidth: color ? 0 : 1,
+        borderWidth: color ? 0 : 1.25,
         borderColor: colors.muted,
       }}
     />
   );
 }
 
-// The Dump mark: a lime tile with the asterisk (public/favicon.svg).
+// The Dump mark: a tilted lime tile with the six-arm asterisk (public/favicon.svg).
 export function Mark({ size = 40 }: { size?: number }) {
   const unit = size / 64;
   return (
@@ -108,7 +109,7 @@ export function Mark({ size = 40 }: { size?: number }) {
             width: 34 * unit,
             height: 7 * unit,
             borderRadius: 3.5 * unit,
-            backgroundColor: '#252629',
+            backgroundColor: '#23271a',
             transform: [{ rotate: `${degrees}deg` }],
           }}
         />
@@ -117,19 +118,37 @@ export function Mark({ size = 40 }: { size?: number }) {
   );
 }
 
+export function BrandWordmark({ size = 28 }: { size?: number }) {
+  const colors = useColors();
+  return (
+    <View style={styles.brand}>
+      <Mark size={size} />
+      <Text style={[styles.wordmark, { color: colors.foreground }]}>
+        dump<Text style={{ color: colors.muted }}>.</Text>
+      </Text>
+    </View>
+  );
+}
+
 export function EmptyState({
   icon,
   title,
   message,
+  accent,
 }: {
   icon: IconName;
   title: string;
   message: string;
+  accent?: string;
 }) {
   const colors = useColors();
   return (
     <View style={styles.empty}>
-      <Icon name={icon} size={34} color={colors.faint} />
+      <View
+        style={[styles.emptyWell, { backgroundColor: colors.fill, borderColor: colors.border }]}
+      >
+        <Icon name={icon} size={26} color={accent ?? colors.tint} />
+      </View>
       <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{title}</Text>
       <Text style={[styles.emptyMessage, { color: colors.muted }]}>{message}</Text>
     </View>
@@ -183,7 +202,11 @@ export function Section({
   return (
     <View style={styles.section}>
       {title ? <Text style={[styles.sectionTitle, { color: colors.muted }]}>{title}</Text> : null}
-      <View style={[styles.sectionBody, { backgroundColor: colors.card }]}>{children}</View>
+      <View
+        style={[styles.sectionBody, { backgroundColor: colors.card, borderColor: colors.border }]}
+      >
+        {children}
+      </View>
       {typeof footer === 'string' ? (
         <Text style={[styles.sectionFooter, { color: colors.muted }]}>{footer}</Text>
       ) : (
@@ -238,7 +261,7 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  kind?: 'plain' | 'prominent' | 'destructive';
+  kind?: 'plain' | 'secondary' | 'prominent' | 'destructive';
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -246,7 +269,13 @@ export function Button({
   const text: TextStyle =
     kind === 'prominent'
       ? { color: colors.onLime, fontWeight: '600' }
-      : { color: kind === 'destructive' ? colors.destructive : colors.tint };
+      : kind === 'secondary'
+        ? { color: colors.foreground, fontWeight: '600' }
+        : {
+            color: kind === 'destructive' ? colors.destructive : colors.tint,
+            fontWeight: kind === 'plain' ? '500' : '600',
+          };
+  const pill = kind === 'prominent' || kind === 'secondary';
   return (
     <Pressable
       onPress={onPress}
@@ -254,9 +283,21 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       hitSlop={8}
+      android_ripple={pill ? { color: colors.border } : undefined}
       style={({ pressed }) => [
-        kind === 'prominent' && [styles.prominent, { backgroundColor: colors.lime }],
-        { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 },
+        pill && [
+          styles.pillButton,
+          {
+            backgroundColor: kind === 'prominent' ? colors.lime : colors.fill,
+            borderColor: kind === 'secondary' ? colors.border : 'transparent',
+            borderWidth: kind === 'secondary' ? StyleSheet.hairlineWidth : 0,
+          },
+        ],
+        !pill && styles.plainButton,
+        {
+          opacity: disabled ? 0.38 : pressed ? 0.72 : 1,
+          transform: [{ scale: pill && pressed && !disabled ? 0.985 : 1 }],
+        },
         style,
       ]}
     >
@@ -265,7 +306,7 @@ export function Button({
   );
 }
 
-// Header buttons and menus: native bar items on iOS, the same actions as icons on Android.
+// Header buttons and menus: native bar items on iOS, crisp 44pt+ Material icon targets on Android.
 export type HeaderItem =
   | {
       kind: 'button';
@@ -274,6 +315,7 @@ export type HeaderItem =
       onPress: () => void;
       prominent?: boolean;
       alert?: boolean;
+      count?: number;
     }
   | {
       kind: 'menu';
@@ -298,7 +340,12 @@ export function headerItems(items: HeaderItem[], colors: Colors): NativeStackNav
                 tintColor: item.prominent ? colors.lime : undefined,
                 badge: item.alert
                   ? { value: '!', style: { backgroundColor: colors.destructive, color: '#ffffff' } }
-                  : undefined,
+                  : item.count && item.count > 0
+                    ? {
+                        value: String(item.count),
+                        style: { backgroundColor: colors.lime, color: colors.onLime },
+                      }
+                    : undefined,
               }
             : {
                 type: 'menu',
@@ -318,12 +365,36 @@ export function headerItems(items: HeaderItem[], colors: Colors): NativeStackNav
               onPress={item.onPress}
               accessibilityRole="button"
               accessibilityLabel={item.label}
-              hitSlop={8}
-              style={styles.headerButton}
+              hitSlop={4}
+              android_ripple={{ color: colors.fill, borderless: !item.count }}
+              style={({ pressed }) => [
+                item.count
+                  ? [
+                      styles.headerPill,
+                      {
+                        backgroundColor: colors.fill,
+                        borderColor: colors.border,
+                      },
+                    ]
+                  : styles.headerButton,
+                pressed && { opacity: 0.65 },
+              ]}
             >
-              <Icon name={item.icon} size={22} color={colors.foreground} />
+              <Icon
+                name={item.icon}
+                size={item.count ? 18 : 22}
+                color={item.count ? colors.tint : colors.foreground}
+              />
+              {item.count ? (
+                <Text style={[styles.headerCount, { color: colors.foreground }]}>{item.count}</Text>
+              ) : null}
               {item.alert ? (
-                <View style={[styles.alert, { backgroundColor: colors.destructive }]} />
+                <View
+                  style={[
+                    styles.alert,
+                    { backgroundColor: colors.destructive, borderColor: colors.background },
+                  ]}
+                />
               ) : null}
             </Pressable>
           ) : (
@@ -366,35 +437,92 @@ function nativeMenuEntry(
 }
 
 const styles = StyleSheet.create({
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40, gap: 8 },
-  emptyTitle: { fontSize: 20, fontWeight: '600', textAlign: 'center', marginTop: 6 },
-  emptyMessage: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  section: { marginHorizontal: 16, marginTop: 22 },
-  sectionTitle: {
-    fontSize: 13,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-    marginLeft: 16,
-    marginBottom: 7,
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wordmark: { fontSize: 21, fontWeight: '700', letterSpacing: -0.9 },
+  empty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+    gap: 10,
   },
-  sectionBody: { borderRadius: 12, borderCurve: 'continuous', overflow: 'hidden' },
-  sectionFooter: { fontSize: 13, lineHeight: 18, marginHorizontal: 16, marginTop: 7 },
+  emptyWell: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3, textAlign: 'center' },
+  emptyMessage: { fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 290 },
+  section: { marginHorizontal: 16, marginTop: 24 },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    marginLeft: 14,
+    marginBottom: 8,
+  },
+  sectionBody: {
+    borderRadius: radius.card,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  sectionFooter: { fontSize: 13, lineHeight: 19, marginHorizontal: 14, marginTop: 8 },
   row: {
-    minHeight: 46,
+    minHeight: 50,
     paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  prominent: {
-    borderRadius: 12,
+  pillButton: {
+    minHeight: 48,
+    borderRadius: radius.control,
     borderCurve: 'continuous',
+    paddingHorizontal: 18,
     paddingVertical: 13,
     alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  buttonText: { fontSize: 17 },
-  headerItems: { flexDirection: 'row', gap: 18, alignItems: 'center' },
-  headerButton: { padding: 4 },
-  alert: { position: 'absolute', top: 3, right: 3, width: 8, height: 8, borderRadius: 4 },
+  plainButton: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingVertical: 4,
+  },
+  buttonText: { fontSize: 16, letterSpacing: -0.1 },
+  headerItems: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  headerButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerPill: {
+    height: 34,
+    paddingHorizontal: 11,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginRight: 2,
+  },
+  headerCount: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  alert: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 2,
+  },
 });

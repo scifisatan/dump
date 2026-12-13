@@ -2,13 +2,20 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SearchBarCommands } from 'react-native-screens';
 import type { ScreenProps } from '../App';
-import { DumpRow } from '../DumpRow';
+import { DumpRow, type GroupPosition } from '../DumpRow';
 import { useSession, useSnapshot } from '../notebook';
-import { useColors } from '../theme';
+import { radius, useColors } from '../theme';
 import { EmptyState, Icon, icons, ListDot, Row, Section } from '../ui';
 import { Menu } from '../menu';
 import { dumpsIn, notebook, search, type Place } from '../../../src/core/views';
 import { confirmDeleteList } from './Notebook';
+
+function resultPosition(length: number, index: number): GroupPosition {
+  if (length <= 1) return 'single';
+  if (index === 0) return 'first';
+  if (index === length - 1) return 'last';
+  return 'middle';
+}
 
 export function Search({ navigation }: ScreenProps<'Search'>) {
   const { client } = useSession();
@@ -24,7 +31,7 @@ export function Search({ navigation }: ScreenProps<'Search'>) {
     navigation.setOptions({
       headerSearchBarOptions: {
         ref: bar,
-        placeholder: 'Search',
+        placeholder: 'Search thoughts, links, #tags…',
         hideWhenScrolling: false,
         autoFocus: true,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
@@ -48,9 +55,23 @@ export function Search({ navigation }: ScreenProps<'Search'>) {
       <FlatList
         data={results}
         keyExtractor={(dump) => dump.id}
-        renderItem={({ item }) => (
-          <DumpRow dump={item} book={book} showList reveal={(place) => show(place, item.id)} />
+        ListHeaderComponent={
+          results.length > 0 ? (
+            <Text style={[styles.resultCount, { color: colors.muted }]}>
+              {results.length === 1 ? '1 match' : `${results.length} matches`}
+            </Text>
+          ) : null
+        }
+        renderItem={({ item, index }) => (
+          <DumpRow
+            dump={item}
+            book={book}
+            showList
+            position={resultPosition(results.length, index)}
+            reveal={(place) => show(place, item.id)}
+          />
         )}
+        contentContainerStyle={styles.results}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -58,17 +79,20 @@ export function Search({ navigation }: ScreenProps<'Search'>) {
           <View style={styles.noResults}>
             <EmptyState
               icon={icons.search}
-              title={`No results for “${query.trim()}”`}
-              message="Check the spelling or try a new search."
+              title={`No matches for “${query.trim()}”`}
+              message="Try a shorter word, a tag, or a link domain."
             />
           </View>
         }
       />
     );
 
-  const count = (value: number) => (
-    <Text style={[styles.count, { color: colors.muted }]}>{value > 0 ? value : ''}</Text>
-  );
+  const count = (value: number) =>
+    value > 0 ? (
+      <View style={[styles.countBadge, { backgroundColor: colors.fill }]}>
+        <Text style={[styles.count, { color: colors.muted }]}>{value}</Text>
+      </View>
+    ) : null;
 
   return (
     <ScrollView
@@ -92,7 +116,7 @@ export function Search({ navigation }: ScreenProps<'Search'>) {
             }
           >
             <Row onPress={() => show({ kind: 'list', id: list.id })}>
-              <View style={styles.dot}>
+              <View style={[styles.iconWell, { backgroundColor: `${list.color}22` }]}>
                 <ListDot color={list.color} size={10} />
               </View>
               <Text style={[styles.label, { color: colors.foreground }]}>{list.label}</Text>
@@ -106,13 +130,17 @@ export function Search({ navigation }: ScreenProps<'Search'>) {
           last
           accessibilityLabel="New List"
         >
-          <Icon name={icons.add} size={20} color={colors.tint} />
-          <Text style={[styles.label, { color: colors.tint }]}>New List</Text>
+          <View style={[styles.iconWell, { backgroundColor: colors.soft }]}>
+            <Icon name={icons.add} size={16} color={colors.tint} />
+          </View>
+          <Text style={[styles.label, styles.accentLabel, { color: colors.tint }]}>New List</Text>
         </Row>
       </Section>
-      <Section>
+      <Section title="Archive">
         <Row onPress={() => show({ kind: 'done' })} last>
-          <Icon name={icons.done} size={20} color={colors.tint} />
+          <View style={[styles.iconWell, { backgroundColor: colors.fill }]}>
+            <Icon name={icons.done} size={17} color={colors.tint} />
+          </View>
           <Text style={[styles.label, { color: colors.foreground }]}>Done</Text>
           {count(book.done.length)}
           <Icon name={icons.chevron} size={13} color={colors.faint} />
@@ -123,9 +151,34 @@ export function Search({ navigation }: ScreenProps<'Search'>) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingBottom: 40 },
-  label: { flex: 1, fontSize: 17 },
-  count: { fontSize: 17, fontVariant: ['tabular-nums'] },
-  dot: { width: 20, alignItems: 'center' },
-  noResults: { paddingTop: 80 },
+  content: { paddingBottom: 44 },
+  results: { paddingBottom: 32 },
+  resultCount: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 8,
+  },
+  iconWell: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  label: { flex: 1, fontSize: 16.5, fontWeight: '500' },
+  accentLabel: { fontWeight: '600' },
+  countBadge: {
+    minWidth: 26,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+  },
+  count: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  noResults: { paddingTop: 72 },
 });

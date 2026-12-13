@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import type { ScreenProps } from '../App';
 import { failed } from '../DumpRow';
@@ -7,13 +7,14 @@ import { checkServer, type ServerCheck } from '../../../src/core/connection';
 import { connect, signIn, switchTo, useSession, useSnapshot } from '../notebook';
 import { origin } from '../origin';
 import { registry } from '../profiles';
-import { useColors, type Colors } from '../theme';
-import { Button, Mark, Row, Section, syncLabel, syncTint } from '../ui';
+import { radius, surfaceShadow, useColors, type Colors } from '../theme';
+import { Button, Icon, icons, Mark, Row, Section, syncLabel, syncTint } from '../ui';
 
 export function Settings({ navigation }: ScreenProps<'Settings'>) {
   const session = useSession();
   const snapshot = useSnapshot();
   const colors = useColors();
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const server = session.profile.server;
   const [switching, setSwitching] = useState(false);
   const others = registry.others();
@@ -31,8 +32,14 @@ export function Settings({ navigation }: ScreenProps<'Settings'>) {
       bottomOffset={24}
     >
       {session.firstRun ? (
-        <View style={[styles.welcome, { backgroundColor: colors.card }]}>
-          <Mark size={40} />
+        <View
+          style={[
+            styles.welcome,
+            surfaceShadow(scheme),
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Mark size={42} />
           <View style={styles.welcomeText}>
             <Text style={[styles.headline, { color: colors.foreground }]}>Dump is ready</Text>
             <Text style={[styles.body, { color: colors.muted }]}>
@@ -43,7 +50,14 @@ export function Settings({ navigation }: ScreenProps<'Settings'>) {
         </View>
       ) : null}
       {session.openError ? (
-        <Text style={[styles.message, { color: colors.destructive }]}>{session.openError}</Text>
+        <View
+          style={[
+            styles.alertBanner,
+            { backgroundColor: colors.destructiveSoft, borderColor: colors.destructive },
+          ]}
+        >
+          <Text style={[styles.body, { color: colors.destructive }]}>{session.openError}</Text>
+        </View>
       ) : null}
 
       <Section
@@ -51,12 +65,21 @@ export function Settings({ navigation }: ScreenProps<'Settings'>) {
         footer={snapshot.syncError && snapshot.sync !== 'synced' ? snapshot.syncError : undefined}
       >
         <Row last={!server}>
-          <View style={[styles.status, { backgroundColor: syncTint(snapshot.sync, colors) }]} />
+          <View
+            style={[styles.statusRing, { backgroundColor: `${syncTint(snapshot.sync, colors)}28` }]}
+          >
+            <View style={[styles.status, { backgroundColor: syncTint(snapshot.sync, colors) }]} />
+          </View>
           <Text style={[styles.label, { color: colors.foreground }]}>
             {syncLabel(snapshot.sync)}
           </Text>
           {snapshot.sync === 'error' ? (
-            <Button title="Retry" onPress={() => void session.client.syncNow()} />
+            <Button
+              title="Retry"
+              kind="secondary"
+              onPress={() => void session.client.syncNow()}
+              style={styles.inlineButton}
+            />
           ) : null}
         </Row>
         {server ? (
@@ -80,7 +103,10 @@ export function Settings({ navigation }: ScreenProps<'Settings'>) {
             <ServerConnection action="Switch to This Server" colors={colors} />
           ) : (
             <Row onPress={() => setSwitching(true)} last>
-              <Text style={[styles.label, { color: colors.tint }]}>Switch to another server…</Text>
+              <Text style={[styles.label, { color: colors.tint, fontWeight: '600' }]}>
+                Switch to another server…
+              </Text>
+              <Icon name={icons.chevron} size={13} color={colors.faint} />
             </Row>
           )}
         </Section>
@@ -105,7 +131,7 @@ export function Settings({ navigation }: ScreenProps<'Settings'>) {
               <Text style={[styles.label, { color: colors.foreground }]} numberOfLines={1}>
                 {profile.server ? new URL(profile.server.baseUrl).host : 'This phone only'}
               </Text>
-              <Text style={{ color: colors.tint, fontSize: 17 }}>Open</Text>
+              <Text style={[styles.openAction, { color: colors.tint }]}>Open</Text>
             </Row>
           ))}
         </Section>
@@ -126,6 +152,7 @@ function ServerConnection({ action, colors }: { action: string; colors: Colors }
   const [checked, setChecked] = useState<ServerCheck | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [focusedField, setFocusedField] = useState<'address' | 'key' | null>(null);
 
   const run = async (work: () => Promise<void>) => {
     if (busy) return;
@@ -152,6 +179,8 @@ function ServerConnection({ action, colors }: { action: string; colors: Colors }
     <View style={styles.form}>
       <TextInput
         value={address}
+        onFocus={() => setFocusedField('address')}
+        onBlur={() => setFocusedField(null)}
         onChangeText={(text) => {
           setAddress(text);
           setChecked(null);
@@ -166,17 +195,29 @@ function ServerConnection({ action, colors }: { action: string; colors: Colors }
         returnKeyType="go"
         onSubmitEditing={check}
         accessibilityLabel="Server address"
-        style={[styles.field, { color: colors.foreground, borderColor: colors.border }]}
+        style={[
+          styles.field,
+          {
+            color: colors.foreground,
+            backgroundColor: colors.fill,
+            borderColor: focusedField === 'address' ? colors.borderStrong : colors.border,
+          },
+        ]}
       />
       {checked ? (
         <>
-          <Text style={[styles.body, { color: colors.muted }]}>
-            Found a Dump server. Automatic filing {checked.classify ? 'is available' : 'is off'}.
-          </Text>
+          <View style={[styles.foundBanner, { backgroundColor: colors.soft }]}>
+            <Icon name={icons.checked} size={16} color={colors.tint} />
+            <Text style={[styles.foundText, { color: colors.foreground }]}>
+              Dump server found · Automatic filing {checked.classify ? 'available' : 'off'}
+            </Text>
+          </View>
           {checked.auth === 'owner-key' ? (
             <>
               <TextInput
                 value={key}
+                onFocus={() => setFocusedField('key')}
+                onBlur={() => setFocusedField(null)}
                 onChangeText={setKey}
                 placeholder="Owner key"
                 placeholderTextColor={colors.faint}
@@ -187,7 +228,14 @@ function ServerConnection({ action, colors }: { action: string; colors: Colors }
                 returnKeyType="go"
                 onSubmitEditing={join}
                 accessibilityLabel="Owner key"
-                style={[styles.field, { color: colors.foreground, borderColor: colors.border }]}
+                style={[
+                  styles.field,
+                  {
+                    color: colors.foreground,
+                    backgroundColor: colors.fill,
+                    borderColor: focusedField === 'key' ? colors.borderStrong : colors.border,
+                  },
+                ]}
               />
               <Button title={action} kind="prominent" onPress={join} disabled={busy || !key} />
             </>
@@ -198,9 +246,14 @@ function ServerConnection({ action, colors }: { action: string; colors: Colors }
           )}
         </>
       ) : (
-        <Button title="Check" kind="prominent" onPress={check} disabled={busy || !address.trim()} />
+        <Button
+          title="Check Server"
+          kind="prominent"
+          onPress={check}
+          disabled={busy || !address.trim()}
+        />
       )}
-      {busy ? <ActivityIndicator color={colors.muted} /> : null}
+      {busy ? <ActivityIndicator color={colors.tint} /> : null}
       {error ? <Text style={[styles.body, { color: colors.destructive }]}>{error}</Text> : null}
     </View>
   );
@@ -209,6 +262,7 @@ function ServerConnection({ action, colors }: { action: string; colors: Colors }
 function SignIn({ colors }: { colors: Colors }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
     if (busy || !key) return;
@@ -231,6 +285,8 @@ function SignIn({ colors }: { colors: Colors }) {
       <View style={styles.form}>
         <TextInput
           value={key}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onChangeText={setKey}
           placeholder="Owner key"
           placeholderTextColor={colors.faint}
@@ -240,7 +296,14 @@ function SignIn({ colors }: { colors: Colors }) {
           textContentType="password"
           onSubmitEditing={() => void submit()}
           accessibilityLabel="Owner key"
-          style={[styles.field, { color: colors.foreground, borderColor: colors.border }]}
+          style={[
+            styles.field,
+            {
+              color: colors.foreground,
+              backgroundColor: colors.fill,
+              borderColor: focused ? colors.borderStrong : colors.border,
+            },
+          ]}
         />
         <Button
           title="Sign In"
@@ -264,6 +327,7 @@ function Advanced({
   retry: () => void;
 }) {
   const [address, setAddress] = useState(origin.chosen() ?? '');
+  const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const change = (text: string) => {
     setAddress(text);
@@ -275,6 +339,7 @@ function Advanced({
     }
   };
   const finish = () => {
+    setFocused(false);
     try {
       setAddress(origin.choose(address) ?? '');
       setError(null);
@@ -294,6 +359,7 @@ function Advanced({
       <View style={styles.form}>
         <TextInput
           value={address}
+          onFocus={() => setFocused(true)}
           onChangeText={change}
           onEndEditing={finish}
           placeholder={origin.standard(server)}
@@ -303,7 +369,14 @@ function Advanced({
           keyboardType="url"
           returnKeyType="done"
           accessibilityLabel="Web app address"
-          style={[styles.field, { color: colors.foreground, borderColor: colors.border }]}
+          style={[
+            styles.field,
+            {
+              color: colors.foreground,
+              backgroundColor: colors.fill,
+              borderColor: focused ? colors.borderStrong : colors.border,
+            },
+          ]}
         />
       </View>
     </Section>
@@ -314,27 +387,54 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 48 },
   welcome: {
     flexDirection: 'row',
-    gap: 14,
+    alignItems: 'center',
+    gap: 15,
     marginHorizontal: 16,
     marginTop: 20,
-    padding: 16,
-    borderRadius: 12,
+    padding: 18,
+    borderRadius: radius.card,
     borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
   },
   welcomeText: { flex: 1, gap: 4 },
-  headline: { fontSize: 17, fontWeight: '600' },
-  body: { fontSize: 15, lineHeight: 20 },
-  message: { fontSize: 15, marginHorizontal: 32, marginTop: 16 },
-  label: { flex: 1, fontSize: 17 },
-  value: { fontSize: 17, flexShrink: 1 },
-  status: { width: 9, height: 9, borderRadius: 4.5 },
-  form: { padding: 16, gap: 12 },
-  field: {
-    fontSize: 17,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
+  headline: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
+  body: { fontSize: 14.5, lineHeight: 20 },
+  alertBanner: {
+    marginHorizontal: 16,
+    marginTop: 16,
+    padding: 14,
+    borderRadius: radius.control,
     borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  label: { flex: 1, fontSize: 16, fontWeight: '500' },
+  value: { fontSize: 15, flexShrink: 1 },
+  openAction: { fontSize: 16, fontWeight: '600' },
+  statusRing: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  status: { width: 9, height: 9, borderRadius: 4.5 },
+  inlineButton: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 14 },
+  form: { padding: 16, gap: 12 },
+  foundBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingVertical: 10,
+    borderRadius: radius.chip,
+  },
+  foundText: { flex: 1, fontSize: 14, lineHeight: 19, fontWeight: '500' },
+  field: {
+    fontSize: 16,
+    borderWidth: 1,
+    borderRadius: radius.control,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
 });

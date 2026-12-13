@@ -7,22 +7,42 @@ import {
   StyleSheet,
   Text,
   View,
+  useColorScheme,
 } from 'react-native';
 import { dumpsIn, needsAttention, notebook } from '../../../src/core/views';
 import { prefixFor } from '../../../src/shared/schema';
 import type { ScreenProps } from '../App';
 import { Composer, KeyboardSpace } from '../Composer';
-import { DumpRow, failed } from '../DumpRow';
+import { DumpRow, failed, type GroupPosition } from '../DumpRow';
 import { useSession, useSnapshot } from '../notebook';
-import { useColors } from '../theme';
-import { EmptyState, headerItems, Icon, icons, Mark, syncLabel, type HeaderItem } from '../ui';
+import { radius, surfaceShadow, useColors } from '../theme';
+import {
+  BrandWordmark,
+  EmptyState,
+  headerItems,
+  Icon,
+  icons,
+  syncLabel,
+  type HeaderItem,
+} from '../ui';
 import { homeRows, placeTitle, rows, type Row } from '../views';
+
+function groupPosition(data: Row[], index: number): GroupPosition {
+  // Inverted FlatList draws index + 1 visually above index, and index - 1 visually below.
+  const above = data[index + 1]?.type === 'dump';
+  const below = data[index - 1]?.type === 'dump';
+  if (!above && !below) return 'single';
+  if (!above) return 'first';
+  if (!below) return 'last';
+  return 'middle';
+}
 
 export function NotebookScreen({ navigation, route }: ScreenProps<'Notebook'>) {
   const { place, reveal } = route.params;
   const { client } = useSession();
   const snapshot = useSnapshot();
   const colors = useColors();
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const book = notebook(snapshot);
   const list = place.kind === 'list' ? book.list(place.id) : undefined;
   const gone = snapshot.ready && place.kind === 'list' && !list;
@@ -54,6 +74,7 @@ export function NotebookScreen({ navigation, route }: ScreenProps<'Notebook'>) {
         kind: 'button',
         label: 'Sort Inbox',
         icon: icons.sort,
+        count: sortable,
         onPress: () => navigation.navigate('SortInbox'),
       });
     if (place.kind === 'list')
@@ -113,7 +134,7 @@ export function NotebookScreen({ navigation, route }: ScreenProps<'Notebook'>) {
     );
     navigation.setOptions({
       title: home ? '' : title,
-      headerLeft: home ? () => <Mark size={28} /> : undefined,
+      headerLeft: home ? () => <BrandWordmark size={26} /> : undefined,
       ...headerItems(items, colors),
     });
   }, [navigation, title, home, sortable, done, sync, storageError, place, client, colors]);
@@ -135,14 +156,14 @@ export function NotebookScreen({ navigation, route }: ScreenProps<'Notebook'>) {
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {!snapshot.ready ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.muted} />
-          <Text style={{ color: colors.muted }}>Opening your notebook…</Text>
+          <ActivityIndicator color={colors.tint} />
+          <Text style={[styles.loadingText, { color: colors.muted }]}>Opening your notebook…</Text>
         </View>
       ) : place.kind !== 'home' && data.length === 0 ? (
-        <Empty place={place.kind} prefix={list ? prefixFor(list) : null} />
+        <Empty place={place.kind} prefix={list ? prefixFor(list) : null} accent={list?.color} />
       ) : (
         <FlatList
           ref={listRef}
@@ -152,21 +173,44 @@ export function NotebookScreen({ navigation, route }: ScreenProps<'Notebook'>) {
           // Render down to the anchor row, so it can be measured and scrolled to.
           initialNumToRender={Math.max(10, (anchor?.index ?? 0) + 2)}
           onContentSizeChange={() => requestAnimationFrame(settle)}
-          renderItem={({ item }) =>
+          renderItem={({ item, index }) =>
             item.type === 'day' ? (
-              <Text
-                style={[styles.day, { color: item.overdue ? colors.destructive : colors.muted }]}
-              >
-                {item.label}
-              </Text>
+              <View style={styles.dayRow}>
+                {item.overdue ? (
+                  <View style={[styles.overdueDot, { backgroundColor: colors.destructive }]} />
+                ) : null}
+                <Text
+                  style={[styles.day, { color: item.overdue ? colors.destructive : colors.muted }]}
+                >
+                  {item.label}
+                </Text>
+              </View>
             ) : item.type === 'today' ? (
-              <View style={[styles.today, { borderTopColor: colors.border }]}>
+              <View
+                style={[
+                  styles.today,
+                  index < data.length - 1 && {
+                    borderTopColor: colors.border,
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    marginTop: 22,
+                    paddingTop: 20,
+                  },
+                ]}
+              >
                 <Text style={[styles.todayTitle, { color: colors.foreground }]}>Today</Text>
                 <Text style={[styles.todaySummary, { color: colors.muted }]}>{item.summary}</Text>
               </View>
             ) : item.type === 'quiet' ? (
-              <View style={[styles.quiet, { borderColor: colors.border }]}>
-                <Icon name={icons.sun} size={18} color={colors.muted} />
+              <View
+                style={[
+                  styles.quiet,
+                  surfaceShadow(scheme),
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+              >
+                <View style={[styles.quietWell, { backgroundColor: colors.soft }]}>
+                  <Icon name={icons.sun} size={20} color={colors.tint} />
+                </View>
                 <Text style={[styles.quietTitle, { color: colors.foreground }]}>A clear day.</Text>
                 <Text style={[styles.quietMessage, { color: colors.muted }]}>
                   Nothing due today. Give a dump a day and it waits here.
@@ -176,9 +220,20 @@ export function NotebookScreen({ navigation, route }: ScreenProps<'Notebook'>) {
               <Pressable
                 onPress={() => navigation.push('Notebook', { place: { kind: 'done' } })}
                 accessibilityRole="link"
-                style={styles.doneLink}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.doneLink,
+                  {
+                    backgroundColor: colors.fill,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.72 : 1,
+                  },
+                ]}
               >
-                <Text style={[styles.doneText, { color: colors.muted }]}>{item.count} done</Text>
+                <Icon name={icons.done} size={14} color={colors.tint} />
+                <Text style={[styles.doneText, { color: colors.foreground }]}>
+                  {item.count} done
+                </Text>
                 <Icon name={icons.chevron} size={11} color={colors.muted} />
               </Pressable>
             ) : (
@@ -187,6 +242,7 @@ export function NotebookScreen({ navigation, route }: ScreenProps<'Notebook'>) {
                 book={book}
                 showList={place.kind !== 'list'}
                 highlighted={item.key === highlight}
+                position={groupPosition(data, index)}
               />
             )
           }
@@ -245,7 +301,15 @@ export function confirmDeleteList(label: string, remove: () => void) {
   );
 }
 
-function Empty({ place, prefix }: { place: 'list' | 'done'; prefix: string | null }) {
+function Empty({
+  place,
+  prefix,
+  accent,
+}: {
+  place: 'list' | 'done';
+  prefix: string | null;
+  accent?: string;
+}) {
   if (place === 'done')
     return (
       <EmptyState
@@ -257,6 +321,7 @@ function Empty({ place, prefix }: { place: 'list' | 'done'; prefix: string | nul
   return (
     <EmptyState
       icon={icons.move}
+      accent={accent}
       title="Room for something good."
       message={`Dump something here, or type ${prefix ?? '!list'} anywhere.`}
     />
@@ -265,44 +330,63 @@ function Empty({ place, prefix }: { place: 'list' | 'done'; prefix: string | nul
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  content: { paddingVertical: 8 },
-  day: {
-    fontSize: 13,
-    fontWeight: '600',
-    paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 4,
-  },
-  today: {
-    marginTop: 18,
-    paddingTop: 18,
-    paddingHorizontal: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 2,
-  },
-  todayTitle: { fontSize: 22, fontWeight: '700' },
-  todaySummary: { fontSize: 14 },
-  quiet: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    paddingVertical: 20,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderStyle: 'dashed',
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  loadingText: { fontSize: 15 },
+  content: { paddingTop: 12, paddingBottom: 16 },
+  dayRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 7,
   },
-  quietTitle: { fontSize: 17, fontWeight: '600' },
-  quietMessage: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  overdueDot: { width: 6, height: 6, borderRadius: 3 },
+  day: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.9,
+  },
+  today: {
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 4,
+    gap: 3,
+  },
+  todayTitle: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6 },
+  todaySummary: { fontSize: 14.5, lineHeight: 20 },
+  quiet: {
+    marginHorizontal: 14,
+    marginTop: 14,
+    paddingVertical: 26,
+    paddingHorizontal: 22,
+    borderRadius: radius.card,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    gap: 8,
+  },
+  quietWell: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  quietTitle: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  quietMessage: { fontSize: 14.5, lineHeight: 20.5, textAlign: 'center', maxWidth: 260 },
   doneLink: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'center',
-    gap: 4,
-    paddingVertical: 12,
+    gap: 6,
+    marginVertical: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  doneText: { fontSize: 13 },
+  doneText: { fontSize: 13.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

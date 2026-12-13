@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#f7f7f5",
+    "backgroundColor": "#f0f0e0",
     "ios": {
       "bundleIdentifier": "np.com.abishrestha.dump",
       "supportsTablet": false,
@@ -30,8 +30,8 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 88,
-          "backgroundColor": "#f7f7f5",
-          "dark": { "backgroundColor": "#191b17" }
+          "backgroundColor": "#f0f0e0",
+          "dark": { "backgroundColor": "#12140e" }
         }
       ]
     ]

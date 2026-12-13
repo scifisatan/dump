@@ -4,8 +4,8 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import { ActionSheetIOS, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useColors } from './theme';
-import type { IconName } from './ui';
+import { radius, useColors } from './theme';
+import { Icon, icons, type IconName } from './ui';
 
 export type MenuItem = {
   id: string;
@@ -93,7 +93,7 @@ const setSheet = (next: Sheet | null) => {
   listeners.forEach((listener) => listener());
 };
 
-// The system action sheet on iOS. Android has none, so SheetHost draws one.
+// The system action sheet on iOS. Android has none, so SheetHost draws a Material-style bottom sheet.
 function showSheet(next: Sheet) {
   if (Platform.OS !== 'ios') return setSheet(next);
   const { actions, title } = next;
@@ -139,11 +139,21 @@ export function SheetHost() {
       onRequestClose={() => setSheet(null)}
     >
       <Pressable style={styles.backdrop} onPress={() => setSheet(null)}>
-        <View style={[styles.sheet, { backgroundColor: colors.card, paddingBottom: bottom + 8 }]}>
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.elevated,
+              borderColor: colors.border,
+              paddingBottom: Math.max(bottom, 12) + 8,
+            },
+          ]}
+        >
+          <View style={[styles.grabber, { backgroundColor: colors.borderStrong }]} />
           {current?.title ? (
             <Text style={[styles.title, { color: colors.muted }]}>{current.title}</Text>
           ) : null}
-          {current?.actions.map((action) => (
+          {current?.actions.map((action, index) => (
             <Pressable
               key={action.id}
               onPress={() => {
@@ -151,16 +161,31 @@ export function SheetHost() {
                 choose(current, action);
               }}
               android_ripple={{ color: colors.fill }}
-              style={styles.option}
+              style={[
+                styles.option,
+                index > 0 && {
+                  borderTopColor: colors.border,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                },
+              ]}
             >
+              {action.icon ? (
+                <Icon
+                  name={action.icon}
+                  size={19}
+                  color={action.destructive ? colors.destructive : colors.muted}
+                />
+              ) : null}
               <Text
                 style={[
                   styles.optionText,
                   { color: action.destructive ? colors.destructive : colors.foreground },
                 ]}
               >
-                {label(action)}
+                {action.title}
               </Text>
+              {action.checked ? <Icon name={icons.check} size={18} color={colors.tint} /> : null}
+              {action.items ? <Icon name={icons.chevron} size={14} color={colors.faint} /> : null}
             </Pressable>
           ))}
         </View>
@@ -170,9 +195,35 @@ export function SheetHost() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000059' },
-  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8 },
-  title: { fontSize: 13, paddingHorizontal: 20, paddingVertical: 8 },
-  option: { paddingHorizontal: 20, paddingVertical: 14 },
-  optionText: { fontSize: 17 },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' },
+  sheet: {
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+  },
+  grabber: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 10,
+  },
+  title: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+  },
+  option: {
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+  },
+  optionText: { flex: 1, fontSize: 16, fontWeight: '500' },
 });

@@ -1,43 +1,76 @@
 import { DarkTheme, DefaultTheme, type Theme } from '@react-navigation/native';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme, type ViewStyle } from 'react-native';
 
-// The web app's surfaces (src/client/styles.css): off-white and charcoal, with lime actions.
-// Each list's color is only a category accent.
+// Harmonized with the web app's Matcha cream & obsidian surfaces (src/themes/dump/dumpTheme.ts),
+// crisp ink contrast, and Dump's signature lime actions. List colors stay category accents only.
 const light = {
-  background: '#f7f7f5',
-  foreground: '#30332b',
-  card: '#ffffff',
-  muted: '#767970',
-  faint: '#a6a99e',
-  border: '#e5e7df',
-  fill: '#f0f1ed',
+  background: '#f0f0e0',
+  foreground: '#23271a',
+  card: '#fcfcf8',
+  elevated: '#ffffff',
+  muted: '#5c6548',
+  faint: '#8d957c',
+  border: '#d8ddc7',
+  borderStrong: '#b5bea0',
+  fill: '#e7e9d9',
   lime: '#d8ee79',
-  onLime: '#30332b',
-  tint: '#526124',
-  soft: '#edf2db',
-  destructive: '#b84f63',
-  synced: '#5f9e4f',
-  pending: '#c98a2e',
+  onLime: '#23271a',
+  tint: '#49581d',
+  soft: '#e4edc0',
+  destructive: '#b83434',
+  destructiveSoft: '#f6e1e1',
+  synced: '#4d8b3f',
+  pending: '#b87c24',
 };
 export type Colors = typeof light;
+
 const dark: Colors = {
-  background: '#191b17',
-  foreground: '#e3e7da',
-  card: '#23261f',
-  muted: '#a0a792',
-  faint: '#6f7566',
-  border: '#363d2e',
-  fill: '#2b2f25',
+  background: '#12140e',
+  foreground: '#ecefe3',
+  card: '#1b1e15',
+  elevated: '#23271c',
+  muted: '#95a082',
+  faint: '#636c54',
+  border: '#2c3223',
+  borderStrong: '#3d4531',
+  fill: '#262b1f',
   lime: '#d8ee79',
-  onLime: '#30332b',
+  onLime: '#23271a',
   tint: '#d8ee79',
-  soft: '#343d23',
-  destructive: '#f293a5',
+  soft: '#2d361d',
+  destructive: '#f27c7c',
+  destructiveSoft: '#381f20',
   synced: '#8cc77b',
   pending: '#e2b062',
 };
 
 export const useColors = () => (useColorScheme() === 'dark' ? dark : light);
+
+export const radius = {
+  chip: 10,
+  control: 14,
+  card: 16,
+  sheet: 24,
+  pill: 999,
+} as const;
+
+/** Subtle warm elevation on iOS; Android relies on tonal surfaces and hairline borders. */
+export function surfaceShadow(scheme: 'light' | 'dark'): ViewStyle {
+  if (Platform.OS !== 'ios') return {};
+  return scheme === 'dark'
+    ? {
+        shadowColor: '#000000',
+        shadowOpacity: 0.28,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 3 },
+      }
+    : {
+        shadowColor: '#23271a',
+        shadowOpacity: 0.06,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 3 },
+      };
+}
 
 export function navigationTheme(colors: Colors, scheme: 'light' | 'dark'): Theme {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;

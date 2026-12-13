@@ -1,11 +1,12 @@
+import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { notebook } from '../../../src/core/views';
 import { LIST_COLORS, paletteFor } from '../../../src/shared/schema';
 import type { ScreenProps } from '../App';
 import { useSession, useSnapshot } from '../notebook';
-import { useColors } from '../theme';
-import { Button } from '../ui';
+import { radius, useColors } from '../theme';
+import { Button, Icon, icons, ListDot } from '../ui';
 import { confirmDeleteList } from './Notebook';
 
 export function ListEditor({ navigation, route }: ScreenProps<'ListEditor'>) {
@@ -15,6 +16,7 @@ export function ListEditor({ navigation, route }: ScreenProps<'ListEditor'>) {
   const existing = route.params.id ? book.list(route.params.id) : undefined;
   const [label, setLabel] = useState(existing?.label ?? '');
   const [color, setColor] = useState(existing?.color.toLowerCase() ?? LIST_COLORS[0]);
+  const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = label.trim();
   const palette = paletteFor(color);
@@ -23,6 +25,7 @@ export function ListEditor({ navigation, route }: ScreenProps<'ListEditor'>) {
     if (!name) return;
     try {
       const list = client.saveList(name, color, existing?.id);
+      void Haptics.selectionAsync();
       navigation.goBack();
       if (!existing) navigation.push('Notebook', { place: { kind: 'list', id: list.id } });
     } catch (cause) {
@@ -42,8 +45,23 @@ export function ListEditor({ navigation, route }: ScreenProps<'ListEditor'>) {
             : 'Start with a name. You can change it whenever you like.'}
         </Text>
       </View>
+
+      <View
+        style={[styles.preview, { backgroundColor: colors.background, borderColor: colors.border }]}
+      >
+        <ListDot color={color} size={10} />
+        <Text
+          style={[styles.previewText, { color: name ? colors.foreground : colors.faint }]}
+          numberOfLines={1}
+        >
+          {name || 'Untitled list'}
+        </Text>
+      </View>
+
       <TextInput
         value={label}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onChangeText={(text) => {
           setLabel(text);
           setError(null);
@@ -60,31 +78,42 @@ export function ListEditor({ navigation, route }: ScreenProps<'ListEditor'>) {
           {
             color: colors.foreground,
             backgroundColor: colors.background,
-            borderColor: colors.border,
+            borderColor: focused ? colors.borderStrong : colors.border,
           },
         ]}
       />
       <View style={styles.palette} accessibilityRole="radiogroup" accessibilityLabel="Color">
-        {palette.map((value) => (
-          <Pressable
-            key={value}
-            onPress={() => setColor(value)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: color === value }}
-            accessibilityLabel={`Color ${value}`}
-            hitSlop={4}
-            style={[
-              styles.swatchRing,
-              { borderColor: color === value ? colors.foreground : 'transparent' },
-            ]}
-          >
-            <View style={[styles.swatch, { backgroundColor: value }]} />
-          </Pressable>
-        ))}
+        {palette.map((value) => {
+          const selected = color === value;
+          return (
+            <Pressable
+              key={value}
+              onPress={() => {
+                setColor(value);
+                void Haptics.selectionAsync();
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`Color ${value}`}
+              hitSlop={4}
+              style={({ pressed }) => [
+                styles.swatchRing,
+                {
+                  borderColor: selected ? colors.foreground : 'transparent',
+                  transform: [{ scale: pressed ? 0.92 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.swatch, { backgroundColor: value }]}>
+                {selected ? <Icon name={icons.check} size={14} color="#ffffff" /> : null}
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
-      {error ? <Text style={{ color: colors.destructive }}>{error}</Text> : null}
+      {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
       <Button
-        title={existing ? 'Save' : 'Create List'}
+        title={existing ? 'Save Changes' : 'Create List'}
         kind="prominent"
         onPress={save}
         disabled={!name}
@@ -111,20 +140,38 @@ export function ListEditor({ navigation, route }: ScreenProps<'ListEditor'>) {
 }
 
 const styles = StyleSheet.create({
-  sheet: { padding: 24, paddingTop: 28, gap: 18 },
+  sheet: { padding: 24, paddingTop: 28, gap: 16 },
   heading: { gap: 4 },
-  title: { fontSize: 22, fontWeight: '700' },
-  subtitle: { fontSize: 15, lineHeight: 20 },
-  input: {
-    fontSize: 17,
+  title: { fontSize: 23, fontWeight: '700', letterSpacing: -0.4 },
+  subtitle: { fontSize: 14.5, lineHeight: 20 },
+  preview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
+  },
+  previewText: { fontSize: 14.5, fontWeight: '600', maxWidth: 220 },
+  input: {
+    fontSize: 16.5,
+    borderWidth: 1,
+    borderRadius: radius.control,
     borderCurve: 'continuous',
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
   },
   palette: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   swatchRing: { padding: 3, borderRadius: 20, borderWidth: 2 },
-  swatch: { width: 28, height: 28, borderRadius: 14 },
+  swatch: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  error: { fontSize: 14 },
   footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });
