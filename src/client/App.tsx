@@ -51,7 +51,7 @@ import {
   type Place,
 } from '../core/views';
 import { parseDue } from '../shared/due';
-import { prefixFor, type Collection, type Dump } from '../shared/schema';
+import { listPrefix, prefixFor, type Collection, type Dump } from '../shared/schema';
 import { client, exportDumps, session, useDumpStore } from './store';
 import { cn } from './lib/utils';
 import { useVisualViewport } from './lib/viewport';
@@ -66,10 +66,10 @@ import { holdBoot } from './boot';
 import { TriageDialog } from './components/TriageDialog';
 
 // One reading column for the views and the composer.
-const column = 'mx-auto w-full max-w-190 px-10 max-tablet:px-7 max-phone:px-3.5';
-// The composer frame: a raised card that rings in the accent while you type.
+const column = 'mx-auto w-full max-w-184 px-8 max-tablet:px-6 max-phone:px-3.5';
+// The composer frame: a tactile elevated paper dock that crisps its border on focus.
 const composer =
-  'border border-border-strong shadow-md focus-within:border-accent-bg focus-within:ring-4 focus-within:ring-accent-muted';
+  'border border-border-strong shadow-med transition-[border-color,box-shadow] duration-150 focus-within:border-border-emphasized focus-within:shadow-high';
 // The composer's textarea sits bare inside that frame.
 const bareControl = 'border-0 bg-transparent shadow-none outline-none ring-0 px-0';
 const hints = (
@@ -138,6 +138,8 @@ export default function App() {
     label: dayLabel(day, now),
     dumps,
   }));
+  const draftPrefix = listPrefix(draft, lists);
+  const draftList = draftPrefix ? book.list(draftPrefix.list) : undefined;
   const draftDue = parseDue(draft, now);
   const shownDue = draftDue === skippedDue ? null : draftDue;
   const empty = state.ready && selected.length === 0 && !showToday;
@@ -350,18 +352,27 @@ export default function App() {
     level: 2 | 3,
   ) {
     return (
-      <VStack as="section" key={key} aria-label={label} gap={2}>
-        <Heading level={level} className="px-1">
-          <Text
-            type="supporting"
-            size="xsm"
-            color={overdue ? 'inherit' : 'secondary'}
-            className={cn('tracking-[0.13em] uppercase', overdue && 'text-error')}
-          >
-            {label}
+      <VStack as="section" key={key} aria-label={label} gap={1.5}>
+        <HStack hAlign="between" vAlign="center" className="px-1.5">
+          <Heading level={level}>
+            <HStack gap={1.5} vAlign="center">
+              {overdue && <StatusDot variant="error" label="Overdue" aria-hidden />}
+              <Text
+                type="supporting"
+                size="xsm"
+                weight="medium"
+                color={overdue ? 'inherit' : 'secondary'}
+                className={cn('tracking-[0.12em] uppercase', overdue && 'text-error')}
+              >
+                {label}
+              </Text>
+            </HStack>
+          </Heading>
+          <Text type="supporting" size="xsm" hasTabularNumbers className="opacity-65">
+            {dumps.length}
           </Text>
-        </Heading>
-        <Card padding={0} className="overflow-hidden">
+        </HStack>
+        <Card padding={0} elevation="low" className="overflow-hidden border border-border">
           {dumps.map((dump, index) => (
             <VStack key={dump.id}>
               {index > 0 && <Divider />}
@@ -453,12 +464,17 @@ export default function App() {
               variant="secondary"
               size="sm"
               label="Sort inbox"
-              icon={<Icon icon={Sparkles} size="sm" color="inherit" />}
+              icon={<Icon icon={Sparkles} size="sm" color="inherit" className="text-accent" />}
               onClick={() => setTriage(true)}
             >
-              <Text type="inherit" className="max-phone:hidden">
-                Sort inbox
-              </Text>
+              <HStack gap={1.5} vAlign="center">
+                <Text type="inherit" className="max-phone:hidden">
+                  Sort inbox
+                </Text>
+                <Text type="inherit" size="xsm" hasTabularNumbers className="opacity-75">
+                  {unfiled.length}
+                </Text>
+              </HStack>
             </Button>
           )}
           {status}
@@ -527,7 +543,12 @@ export default function App() {
         <form onSubmit={submit}>
           <Card padding={0} className={cn(composer, 'text-left')}>
             <HStack gap={3} vAlign="start" paddingInline={5} paddingBlockStart={5}>
-              <Icon icon={Asterisk} size="lg" color="accent" className="mt-0.5 shrink-0" />
+              <Icon
+                icon={Asterisk}
+                size="lg"
+                color="inherit"
+                className="mt-0.5 shrink-0 text-accent"
+              />
               <TextArea
                 {...inputProps}
                 rows={2}
@@ -539,8 +560,22 @@ export default function App() {
               />
             </HStack>
             <HStack gap={2} hAlign="between" vAlign="center" padding={4} paddingInlineStart={6}>
-              {shownDue ? (
-                <DraftDue due={shownDue} skip={() => setSkippedDue(shownDue)} />
+              {draftList || shownDue ? (
+                <HStack gap={1.5} vAlign="center" wrap="wrap">
+                  {draftList && (
+                    <HStack
+                      gap={1.5}
+                      vAlign="center"
+                      className="rounded-full bg-overlay-hover px-2.5 py-1"
+                    >
+                      <ListDot color={draftList.color} size="sm" />
+                      <Text type="supporting" size="xsm">
+                        {draftList.label}
+                      </Text>
+                    </HStack>
+                  )}
+                  {shownDue && <DraftDue due={shownDue} skip={() => setSkippedDue(shownDue)} />}
+                </HStack>
               ) : (
                 <Text type="supporting" size="xsm">
                   Anything goes.{' '}
@@ -562,16 +597,20 @@ export default function App() {
   const dumpsView = (
     <>
       {showToday && completed.length > 0 && (
-        <Link href="/done" isStandalone className="mb-4 self-center">
+        <Link
+          href="/done"
+          isStandalone
+          className="mb-5 self-center rounded-full bg-overlay-hover px-3.5 py-1 text-sm transition-colors duration-150 hover:bg-overlay-pressed"
+        >
           {completed.length} done →
         </Link>
       )}
       {!selectedId && !showToday && (
-        <VStack gap={1.5} hAlign="center" className="flex-1 justify-center py-14 max-phone:py-10">
-          <Text type="supporting" size="xsm" className="tracking-[0.18em] uppercase">
+        <VStack gap={1.5} hAlign="center" className="flex-1 justify-center py-9 max-phone:py-6">
+          <Text type="supporting" size="xsm" className="tracking-[0.16em] uppercase">
             {new Date(now).toLocaleDateString(undefined, { weekday: 'long' })}
           </Text>
-          <Text type="display-2" justify="center">
+          <Text type="display-3" justify="center" className="tracking-[-0.025em]">
             {new Date(now).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}
           </Text>
           <Text type="supporting" justify="center">
@@ -581,7 +620,7 @@ export default function App() {
           </Text>
         </VStack>
       )}
-      <VStack gap={5} aria-label="Dumps">
+      <VStack gap={6} aria-label="Dumps">
         {groups.map((group) => dumpGroup(group, 2))}
         {showToday && (
           <VStack
@@ -589,21 +628,25 @@ export default function App() {
             ref={todayRef}
             aria-label="Today"
             gap={5}
-            className={cn(history.length > 0 && 'mt-3 border-t border-border pt-6')}
+            className={cn(history.length > 0 && 'mt-3 border-t border-border pt-7')}
           >
-            <VStack gap={0.5} paddingInline={1}>
-              <Heading level={2}>Today</Heading>
+            <VStack gap={0.5} paddingInline={1.5}>
+              <Heading level={2} type="display-3" className="tracking-[-0.025em]">
+                Today
+              </Heading>
               <Text type="supporting">{plan.heading}</Text>
             </VStack>
             {todayGroups.map((group) => dumpGroup(group, 3))}
             {plan.quiet && (
-              <EmptyState
-                isCompact
-                headingLevel={3}
-                icon={<Icon icon={Sun} color="secondary" />}
-                title="A clear day."
-                description="Nothing due today. Give a dump a day and it waits here."
-              />
+              <Card padding={5} elevation="low" className="border border-border">
+                <EmptyState
+                  isCompact
+                  headingLevel={3}
+                  icon={<Icon icon={Sun} color="inherit" className="text-accent" />}
+                  title="A clear day."
+                  description="Nothing due today. Give a dump a day and it waits here."
+                />
+              </Card>
             )}
           </VStack>
         )}
@@ -684,7 +727,7 @@ export default function App() {
           composing && (
             <LayoutFooter
               padding={0}
-              className="pb-[max(16px,calc(env(safe-area-inset-bottom)+6px))] keyboard:pb-4"
+              className="pt-2 pb-[max(16px,calc(env(safe-area-inset-bottom)+6px))] keyboard:pb-4"
             >
               <VStack gap={2} className={column}>
                 <form onSubmit={submit}>
@@ -696,7 +739,11 @@ export default function App() {
                       paddingInlineEnd={1.5}
                       paddingInlineStart={4}
                     >
-                      <Icon icon={Asterisk} color="accent" className="mb-2.5 shrink-0" />
+                      <Icon
+                        icon={Asterisk}
+                        color="inherit"
+                        className="mb-2.5 shrink-0 text-accent"
+                      />
                       <TextArea
                         {...inputProps}
                         rows={1}
@@ -706,6 +753,18 @@ export default function App() {
                           '[&_textarea]:max-h-50 [&_textarea]:resize-none [&_textarea]:py-2 [&_textarea]:text-[15px] [&_textarea]:leading-[1.5] max-phone:[&_textarea]:text-[16px]',
                         )}
                       />
+                      {draftList && (
+                        <HStack
+                          gap={1}
+                          vAlign="center"
+                          className="mb-2 shrink-0 rounded-full bg-overlay-hover px-2 py-0.5 max-phone:hidden"
+                        >
+                          <ListDot color={draftList.color} size="sm" />
+                          <Text type="supporting" size="xsm">
+                            {draftList.label}
+                          </Text>
+                        </HStack>
+                      )}
                       {shownDue && (
                         <VStack className="mb-1.5">
                           <DraftDue due={shownDue} skip={() => setSkippedDue(shownDue)} />
@@ -715,7 +774,7 @@ export default function App() {
                     </HStack>
                   </Card>
                 </form>
-                <Text type="supporting" size="xsm" className="px-1 max-phone:hidden">
+                <Text type="supporting" size="xsm" className="px-1.5 opacity-80 max-phone:hidden">
                   Enter to dump · Shift Enter for a new line · {hints}
                 </Text>
               </VStack>

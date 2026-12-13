@@ -6,6 +6,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { LIST_COLORS, paletteFor, type Collection } from '../../shared/schema';
 import { client } from '../store';
+import { ListDot } from './ListDot';
 
 export function ListEditor({
   list,
@@ -65,6 +66,18 @@ export function ListEditor({
           <LayoutContent padding={5}>
             <form onSubmit={submit}>
               <VStack gap={4}>
+                <HStack
+                  gap={2}
+                  vAlign="center"
+                  paddingInline={3}
+                  paddingBlock={2}
+                  className="self-start rounded-full bg-overlay-hover"
+                >
+                  <ListDot color={color} size="md" />
+                  <Text size="sm" weight="medium" color={label.trim() ? 'primary' : 'secondary'}>
+                    {label.trim() || 'Untitled list'}
+                  </Text>
+                </HStack>
                 <TextInput
                   label="List name"
                   value={label}
@@ -78,12 +91,12 @@ export function ListEditor({
                   </legend>
                   <VStack gap={3}>
                     {/* List colours are data the owner picks, so each swatch paints its own. */}
-                    <HStack gap={3} padding={1}>
+                    <HStack gap={3} padding={1} wrap="wrap">
                       {paletteFor(color).map((value) => (
                         <button
                           key={value}
                           type="button"
-                          className="size-6.75 rounded-full aria-pressed:outline-2 aria-pressed:outline-offset-4 aria-pressed:outline-accent-bg"
+                          className="size-7 rounded-full transition-transform duration-150 hover:scale-110 aria-pressed:scale-105 aria-pressed:outline-2 aria-pressed:outline-offset-3 aria-pressed:outline-primary"
                           style={{ background: value }}
                           aria-label={`Color ${value}`}
                           aria-pressed={color === value}

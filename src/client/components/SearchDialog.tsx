@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { CalendarDays, CheckCheck, FileText, ListFilter, Plus, Settings } from 'lucide-react';
+import { CalendarDays, CheckCheck, FileText, Plus, Settings } from 'lucide-react';
 import {
   CommandPalette,
   CommandPaletteInput,
@@ -11,6 +11,7 @@ import { Text } from '@astryxdesign/core/Text';
 import type { SearchSource } from '@astryxdesign/core/Typeahead';
 import { fold, search, type Notebook } from '../../core/views';
 import type { Dump } from '../../shared/schema';
+import { ListDot } from './ListDot';
 
 type Entry = {
   id: string;
@@ -124,7 +125,7 @@ export function SearchDialog({
         'today',
         'Today',
         'Your space',
-        <Icon icon={CalendarDays} size="sm" />,
+        <Icon icon={CalendarDays} size="sm" color="secondary" />,
         () => navigate('/'),
         'Open today home inbox due overdue',
       ),
@@ -132,7 +133,7 @@ export function SearchDialog({
         'done',
         'Done',
         'Your space',
-        <Icon icon={CheckCheck} size="sm" />,
+        <Icon icon={CheckCheck} size="sm" color="secondary" />,
         () => navigate('/done'),
         'Open done completed',
       ),
@@ -140,7 +141,7 @@ export function SearchDialog({
         'settings',
         'Settings',
         'Your space',
-        <Icon icon={Settings} size="sm" />,
+        <Icon icon={Settings} size="sm" color="secondary" />,
         settings,
         'Open settings appearance import export',
       ),
@@ -148,7 +149,7 @@ export function SearchDialog({
         'new-list',
         'New list',
         'Lists',
-        <Icon icon={Plus} size="sm" />,
+        <Icon icon={Plus} size="sm" color="inherit" className="text-accent" />,
         newList,
         'New list create',
       ),
@@ -157,7 +158,9 @@ export function SearchDialog({
           `list:${list.id}`,
           list.label,
           'Lists',
-          <Icon icon={ListFilter} size="sm" style={{ color: list.color }} />,
+          <HStack hAlign="center" vAlign="center" className="w-4 shrink-0">
+            <ListDot color={list.color} size="md" />
+          </HStack>,
           () => navigate(`/lists/${list.id}`),
           `List ${list.label}`,
         ),
@@ -167,7 +170,7 @@ export function SearchDialog({
           `dump:${dump.id}`,
           dump.text,
           'Thoughts & links',
-          <Icon icon={FileText} size="sm" />,
+          <Icon icon={FileText} size="sm" color="secondary" />,
           () => select(dump),
           '',
           dump.done ? 'Done' : book.listLabel(dump.list),
@@ -182,7 +185,7 @@ export function SearchDialog({
       isOpen={open}
       onOpenChange={onOpenChange}
       label="Find something in your space"
-      width={620}
+      width={600}
       // Astryx centers dialogs; a palette pinned near the top keeps its query field still while
       // the results grow and shrink under it.
       className="mt-[12dvh] mb-auto"

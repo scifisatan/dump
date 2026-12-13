@@ -31,9 +31,9 @@ export type DumpActions = {
 };
 
 const checked = <Icon icon={Check} size="sm" color="inherit" />;
-// The day, list and tag chips under a dump are metadata, so they sit smaller and lighter than
-// the theme's small buttons.
-const chip = 'h-7 gap-1.5 px-2.5 text-sm font-normal';
+// Compact metadata pills under a dump: uniform height and quiet weight so dates, lists and tags
+// align on one clean line even on narrow phones.
+const chip = 'h-6.5 gap-1 px-2 text-xs font-medium';
 
 export function DumpCard({
   dump,
@@ -67,27 +67,38 @@ export function DumpCard({
       vAlign="start"
       paddingInline={3}
       paddingBlock={2}
-      className="group animate-card-in hover:bg-overlay-hover"
+      className="group animate-card-in transition-colors duration-150 hover:bg-overlay-hover max-phone:px-2.5 max-phone:py-2"
     >
       <IconButton
         variant="ghost"
         size="sm"
         label={dump.done ? `Mark incomplete: ${dump.text}` : `Complete: ${dump.text}`}
-        icon={<Icon icon={dump.done ? Check : Circle} size="sm" color="secondary" />}
+        icon={
+          <Icon
+            icon={dump.done ? Check : Circle}
+            size="sm"
+            color={dump.done ? 'inherit' : 'secondary'}
+            className={dump.done ? 'text-accent' : undefined}
+          />
+        }
+        className={cn(
+          'shrink-0 transition-transform duration-150 active:scale-90',
+          dump.done ? 'bg-accent-muted text-accent' : 'hover:bg-accent-muted hover:text-accent',
+        )}
         onClick={() => actions.complete(dump)}
       />
-      <VStack gap={1} className="min-w-0 flex-1 py-1">
+      <VStack gap={1.5} className="min-w-0 flex-1 py-1">
         <Text
           as="p"
           display="block"
           hasStrikethrough={dump.done}
           color={dump.done ? 'secondary' : 'primary'}
-          className="whitespace-pre-wrap wrap-anywhere"
+          className="text-[15.5px] leading-[1.48] whitespace-pre-wrap wrap-anywhere"
         >
           {dump.text}
         </Text>
         {hasMeta && (
-          <HStack gap={2} vAlign="center" wrap="wrap">
+          <HStack gap={1.5} vAlign="center" wrap="wrap">
             {dump.due && (
               <DropdownMenu
                 hasChevron={false}
@@ -116,14 +127,17 @@ export function DumpCard({
                 size="sm"
                 label={`Open ${list.label}`}
                 icon={<ListDot color={list.color} size="sm" />}
-                className={cn(chip, 'text-secondary')}
+                className={cn(
+                  chip,
+                  'bg-overlay-hover font-normal text-secondary hover:text-primary',
+                )}
                 onClick={() => actions.openList(list.id)}
               >
                 {list.label}
               </Button>
             )}
             {sorting && !list && (
-              <HStack gap={1.5} vAlign="center">
+              <HStack gap={1.5} vAlign="center" className="h-6.5 px-1.5">
                 <StatusDot variant="accent" label="Sorting" isPulsing />
                 <Text type="supporting" size="xsm">
                   Sorting…
@@ -136,79 +150,89 @@ export function DumpCard({
                 variant="ghost"
                 size="sm"
                 label={`#${tag}`}
-                className={cn(chip, 'text-secondary')}
+                className={cn(
+                  chip,
+                  'bg-overlay-hover font-normal text-secondary hover:text-primary',
+                )}
                 onClick={() => actions.tag(tag)}
               />
             ))}
             {dump.url && (
-              <Link href={dump.url} isExternalLink size="sm" maxLines={1}>
+              <Link href={dump.url} isExternalLink size="sm" maxLines={1} className="px-1 text-xs">
                 {linkHost(dump.url)}
               </Link>
             )}
           </HStack>
         )}
       </VStack>
-      <Text type="supporting" size="xsm" hasTabularNumbers className="shrink-0 pt-2">
-        <time
-          dateTime={new Date(dump.created_at).toISOString()}
-          title={new Date(dump.created_at).toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'medium',
-          })}
+      <HStack gap={1} vAlign="center" className="shrink-0 pt-0.5">
+        <Text
+          type="supporting"
+          size="xsm"
+          hasTabularNumbers
+          className="shrink-0 px-1 opacity-70 transition-opacity duration-150 group-hover:opacity-100"
         >
-          {timeLabel(dump.created_at, now)}
-        </time>
-      </Text>
-      <DropdownMenu
-        hasChevron={false}
-        alignment="end"
-        menuWidth={192}
-        menuMaxHeight={520}
-        renderTrigger={(props) => (
-          <IconButton
-            {...props}
-            variant="ghost"
-            size="sm"
-            label={`Actions: ${dump.text}`}
-            icon={<Icon icon={MoreHorizontal} size="sm" />}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
-          />
-        )}
-      >
-        <DropdownMenuSubMenu label={dump.due ? 'Change date' : 'Set a date'} icon={CalendarDays}>
-          {dueItems}
-        </DropdownMenuSubMenu>
-        <DropdownMenuDivider />
-        <DropdownMenuGroup title="Move to">
-          <DropdownMenuItem
-            label="Inbox"
-            icon={ListDot}
-            endContent={!dump.list ? checked : undefined}
-            onClick={() => actions.file(dump, null)}
-          />
-          {lists.map((item) => (
-            <DropdownMenuItem
-              key={item.id}
-              label={item.label}
-              icon={() => <ListDot color={item.color} />}
-              endContent={item.id === dump.list ? checked : undefined}
-              onClick={() => actions.file(dump, item.id)}
+          <time
+            dateTime={new Date(dump.created_at).toISOString()}
+            title={new Date(dump.created_at).toLocaleString(undefined, {
+              dateStyle: 'medium',
+              timeStyle: 'medium',
+            })}
+          >
+            {timeLabel(dump.created_at, now)}
+          </time>
+        </Text>
+        <DropdownMenu
+          hasChevron={false}
+          alignment="end"
+          menuWidth={196}
+          menuMaxHeight={520}
+          renderTrigger={(props) => (
+            <IconButton
+              {...props}
+              variant="ghost"
+              size="sm"
+              label={`Actions: ${dump.text}`}
+              icon={<Icon icon={MoreHorizontal} size="sm" />}
+              className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
             />
-          ))}
-        </DropdownMenuGroup>
-        <DropdownMenuDivider />
-        <DropdownMenuItem
-          label={dump.done ? 'Mark incomplete' : 'Mark done'}
-          icon={Check}
-          onClick={() => actions.complete(dump)}
-        />
-        <DropdownMenuItem
-          label="Remove dump"
-          icon={Trash2}
-          variant="destructive"
-          onClick={() => actions.remove(dump)}
-        />
-      </DropdownMenu>
+          )}
+        >
+          <DropdownMenuSubMenu label={dump.due ? 'Change date' : 'Set a date'} icon={CalendarDays}>
+            {dueItems}
+          </DropdownMenuSubMenu>
+          <DropdownMenuDivider />
+          <DropdownMenuGroup title="Move to">
+            <DropdownMenuItem
+              label="Inbox"
+              icon={ListDot}
+              endContent={!dump.list ? checked : undefined}
+              onClick={() => actions.file(dump, null)}
+            />
+            {lists.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                label={item.label}
+                icon={() => <ListDot color={item.color} />}
+                endContent={item.id === dump.list ? checked : undefined}
+                onClick={() => actions.file(dump, item.id)}
+              />
+            ))}
+          </DropdownMenuGroup>
+          <DropdownMenuDivider />
+          <DropdownMenuItem
+            label={dump.done ? 'Mark incomplete' : 'Mark done'}
+            icon={Check}
+            onClick={() => actions.complete(dump)}
+          />
+          <DropdownMenuItem
+            label="Remove dump"
+            icon={Trash2}
+            variant="destructive"
+            onClick={() => actions.remove(dump)}
+          />
+        </DropdownMenu>
+      </HStack>
       {picking && (
         <DuePicker
           due={dump.due}

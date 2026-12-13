@@ -100,7 +100,7 @@ export function DraftDue({ due, skip }: { due: string; skip: () => void }) {
       vAlign="center"
       className="shrink-0 rounded-full bg-accent-muted py-0.5 pr-0.5 pl-2"
     >
-      <Icon icon={CalendarDays} size="xsm" color="accent" />
+      <Icon icon={CalendarDays} size="xsm" color="inherit" className="text-accent" />
       <Text type="supporting" size="xsm" color="accent">
         <VisuallyHidden>Due </VisuallyHidden>
         {dueLabel(due, Date.now())}
